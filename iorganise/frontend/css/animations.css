@@ -1,0 +1,72 @@
+/* Lightweight, GPU-friendly animations */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeSlideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease);
+}
+.reveal.in-view { opacity: 1; transform: translateY(0); }
+
+.auto-in {
+  animation: fadeSlideUp var(--slow) var(--ease) both;
+}
+
+.page-enter { animation: fadeIn var(--normal) var(--ease) both; }
+
+/* Staggered children via inline --d custom property */
+.stagger { animation-delay: calc(var(--d, 0) * 60ms); }
+
+/* Hover/tap micro-interactions are handled largely via .btn / .card-hover transitions */
+
+/* Home hero animation */
+.hero-title {
+  animation: fadeSlideUp 700ms var(--ease) both;
+}
+.hero-sub {
+  animation: fadeSlideUp 700ms var(--ease) both;
+  animation-delay: 120ms;
+}
+.hero-ctas {
+  animation: fadeSlideUp 700ms var(--ease) both;
+  animation-delay: 220ms;
+}
+.hero-visual {
+  animation: scaleIn 800ms var(--ease) both;
+  animation-delay: 200ms;
+}
+
+/* Floating accent shapes on hero (flat color, no gradient) */
+.float-shape {
+  animation: floatY 6s ease-in-out infinite;
+}
+.float-shape.delay-1 { animation-delay: 1.2s; }
+.float-shape.delay-2 { animation-delay: 2.4s; }
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

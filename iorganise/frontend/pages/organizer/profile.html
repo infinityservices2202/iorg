@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Company Profile — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header"><div><h1>Company Profile</h1><div class="sub">Manage your organizer details.</div></div></div>
+      <div class="card" style="max-width:560px;">
+        <div class="form-success-banner" id="success-banner"></div>
+        <div class="form-error-banner" id="error-banner"></div>
+        <form id="profile-form">
+          <div class="field"><label for="name">Contact name</label><input class="input" id="name" required /></div>
+          <div class="field"><label for="email">Email</label><input class="input" id="email" disabled /></div>
+          <div class="field"><label for="phone">Phone number</label><input class="input" id="phone" required /></div>
+          <div class="field"><label for="company_name">Company name</label><input class="input" id="company_name" /></div>
+          <div class="field"><label for="company_bio">Company bio</label><textarea class="input" id="company_bio" rows="4" placeholder="Tell customers about your company..."></textarea></div>
+          <button type="submit" class="btn btn-primary" id="save-btn">Save Changes</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'profile', role: 'organizer' });
+  if (!me) return;
+
+  document.getElementById('name').value = me.name;
+  document.getElementById('email').value = me.email;
+  document.getElementById('phone').value = me.phone;
+  document.getElementById('company_name').value = me.company_name || '';
+  document.getElementById('company_bio').value = me.company_bio || '';
+
+  document.getElementById('profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    iOrganise.hideBanner('success-banner'); iOrganise.hideBanner('error-banner');
+    const name = document.getElementById('name').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const company_name = document.getElementById('company_name').value.trim();
+    const company_bio = document.getElementById('company_bio').value.trim();
+    if (!name) return iOrganise.showBanner('error-banner', 'Contact name is required.');
+    if (!/^[0-9]{7,15}$/.test(phone)) return iOrganise.showBanner('error-banner', 'Please enter a valid phone number.');
+
+    try {
+      await iOrganise.api('/auth/me', { method: 'PUT', body: { name, phone, company_name, company_bio } });
+      iOrganise.showBanner('success-banner', 'Profile updated successfully.');
+    } catch (err) {
+      iOrganise.showBanner('error-banner', err.message || 'Could not update profile.');
+    }
+  });
+})();
+</script>
+</body>
+</html>

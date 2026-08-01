@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Browse Services — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header">
+        <div>
+          <h1 id="page-title">Browse Services</h1>
+          <div class="sub" id="result-count"></div>
+        </div>
+      </div>
+
+      <div class="search-bar">
+        <input class="input" type="text" id="search-input" placeholder="Search services..." />
+      </div>
+      <div class="filter-row">
+        <select class="input" id="category-filter">
+          <option value="">All Categories</option>
+          <option value="Event Organizer">Event Organizer</option>
+          <option value="Event Planner">Event Planner</option>
+          <option value="Caterers">Caterers</option>
+          <option value="Cameraman">Cameraman</option>
+        </select>
+        <input class="input" type="text" id="location-filter" placeholder="Location" style="max-width:160px;" />
+        <input class="input" type="number" id="min-price" placeholder="Min price" style="max-width:130px;" />
+        <input class="input" type="number" id="max-price" placeholder="Max price" style="max-width:130px;" />
+        <button class="btn btn-outline btn-sm" id="apply-filters">Apply Filters</button>
+        <button class="btn btn-ghost btn-sm" id="clear-filters">Clear</button>
+      </div>
+
+      <div class="grid grid-3" id="results-grid">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'customer' });
+  if (!me) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const category = params.get('category') || '';
+  const q = params.get('q') || '';
+
+  document.getElementById('category-filter').value = category;
+  document.getElementById('search-input').value = q;
+  if (category) document.getElementById('page-title').textContent = category;
+
+  async function loadResults() {
+    const grid = document.getElementById('results-grid');
+    grid.innerHTML = `<div class="empty-state"><span class="spinner"></span></div>`;
+
+    const query = new URLSearchParams();
+    const cat = document.getElementById('category-filter').value;
+    const search = document.getElementById('search-input').value.trim();
+    const loc = document.getElementById('location-filter').value.trim();
+    const minP = document.getElementById('min-price').value;
+    const maxP = document.getElementById('max-price').value;
+    if (cat) query.set('category', cat);
+    if (search) query.set('q', search);
+    if (loc) query.set('location', loc);
+    if (minP) query.set('minPrice', minP);
+    if (maxP) query.set('maxPrice', maxP);
+    query.set('available', 'true');
+
+    try {
+      const { services } = await iOrganise.api(`/services?${query.toString()}`);
+      document.getElementById('result-count').textContent = `${services.length} service${services.length === 1 ? '' : 's'} found`;
+      if (services.length === 0) {
+        grid.innerHTML = `<div class="empty-state"><h3>No services found</h3><p>Try adjusting your search or filters.</p></div>`;
+        return;
+      }
+      grid.innerHTML = services.map((s, i) => `
+        <div class="card card-hover service-card auto-in" style="animation-delay:${Math.min(i, 8) * 50}ms">
+          <img class="thumb" src="${s.image_path || '/assets/placeholders/organizer-1.svg'}" alt="${iOrganise.escapeHtml(s.title)}" />
+          <div class="body">
+            <h3>${iOrganise.escapeHtml(s.title)}</h3>
+            <div class="provider">${iOrganise.escapeHtml(s.provider_name)} · ${iOrganise.escapeHtml(s.location)}</div>
+            <p class="desc">${iOrganise.escapeHtml(s.description)}</p>
+            <div class="meta-row">
+              <span class="price">${iOrganise.formatMoney(s.price)}</span>
+              <span class="rating">&#9733; ${s.rating.toFixed(1)} (${s.reviews_count})</span>
+            </div>
+          </div>
+          <div class="footer-row">
+            <a class="btn btn-primary btn-sm btn-block" href="/pages/customer/details.html?id=${s.id}">View Details</a>
+          </div>
+        </div>`).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="empty-state">Could not load services.</div>`;
+    }
+  }
+
+  document.getElementById('apply-filters').addEventListener('click', loadResults);
+  document.getElementById('search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadResults(); });
+  document.getElementById('clear-filters').addEventListener('click', () => {
+    document.getElementById('category-filter').value = '';
+    document.getElementById('location-filter').value = '';
+    document.getElementById('min-price').value = '';
+    document.getElementById('max-price').value = '';
+    document.getElementById('search-input').value = '';
+    loadResults();
+  });
+
+  loadResults();
+})();
+</script>
+</body>
+</html>

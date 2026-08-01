@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Service Categories — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header">
+        <div>
+          <h1>Service Categories</h1>
+          <div class="sub">Choose a category to browse available providers.</div>
+        </div>
+      </div>
+      <div class="grid grid-4" id="category-grid">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'customer' });
+  if (!me) return;
+
+  try {
+    const { categories } = await iOrganise.api('/services/categories');
+    const descriptions = {
+      'Event Organizer': 'Full-scale event management, decor to logistics.',
+      'Event Planner': 'Concept-to-execution planning for every occasion.',
+      'Caterers': 'Multi-cuisine catering for weddings and corporate events.',
+      'Cameraman': 'Candid and cinematic photography & videography.',
+    };
+    const grid = document.getElementById('category-grid');
+    grid.innerHTML = categories.map((c, i) => `
+      <div class="card card-hover category-card auto-in" style="animation-delay:${i * 70}ms" data-cat="${iOrganise.escapeHtml(c.name)}">
+        <div class="pc-icon">${iOrganise.CATEGORY_ICONS[c.name] || '&#11088;'}</div>
+        <h4>${iOrganise.escapeHtml(c.name)}</h4>
+        <p style="font-size:13px;">${descriptions[c.name] || ''}</p>
+        <div class="count">${c.count} provider${c.count === 1 ? '' : 's'}</div>
+      </div>`).join('');
+    grid.querySelectorAll('[data-cat]').forEach(el => {
+      el.addEventListener('click', () => window.location.href = `/pages/customer/listing.html?category=${encodeURIComponent(el.dataset.cat)}`);
+    });
+  } catch (e) {
+    document.getElementById('category-grid').innerHTML = `<div class="empty-state">Could not load categories.</div>`;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Payment Status — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header"><div><h1>Payment Status</h1><div class="sub">Track payments across all your bookings.</div></div></div>
+      <div class="grid grid-3" style="margin-bottom: var(--space-6);">
+        <div class="card stat-card"><div class="stat-value" id="stat-total">–</div><div class="stat-label">Total Collected</div></div>
+        <div class="card stat-card"><div class="stat-value" id="stat-success">–</div><div class="stat-label">Successful Payments</div></div>
+        <div class="card stat-card"><div class="stat-value" id="stat-failed">–</div><div class="stat-label">Failed Payments</div></div>
+      </div>
+      <div class="card" style="padding:0; overflow-x:auto;">
+        <table class="table-list" id="payments-table">
+          <thead><tr><th>Service</th><th>Event Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
+          <tbody><tr><td colspan="6"><div class="empty-state"><span class="spinner"></span></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'payments', role: 'organizer' });
+  if (!me) return;
+
+  try {
+    const { payments } = await iOrganise.api('/payments/organizer/status');
+    const successPayments = payments.filter(p => p.status === 'success');
+    document.getElementById('stat-total').textContent = iOrganise.formatMoney(successPayments.reduce((s, p) => s + p.amount, 0));
+    document.getElementById('stat-success').textContent = successPayments.length;
+    document.getElementById('stat-failed').textContent = payments.filter(p => p.status === 'failed').length;
+
+    const tbody = document.querySelector('#payments-table tbody');
+    if (payments.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><h3>No payments yet</h3></div></td></tr>`;
+      return;
+    }
+    const statusBadge = (status) => {
+      const map = { success: 'badge-success', failed: 'badge-danger', pending: 'badge-muted' };
+      return `<span class="badge ${map[status] || 'badge-muted'}">${status}</span>`;
+    };
+    tbody.innerHTML = payments.map(p => `
+      <tr>
+        <td>${iOrganise.escapeHtml(p.service_title)}</td>
+        <td>${iOrganise.formatDate(p.event_date)}</td>
+        <td style="text-transform:capitalize;">${iOrganise.escapeHtml(p.method)}</td>
+        <td>${iOrganise.formatMoney(p.amount)}</td>
+        <td>${statusBadge(p.status)}</td>
+        <td class="text-faint">${iOrganise.escapeHtml(p.reference || '-')}</td>
+      </tr>`).join('');
+  } catch (e) {
+    document.querySelector('#payments-table tbody').innerHTML = `<tr><td colspan="6"><div class="empty-state">Could not load payments.</div></td></tr>`;
+  }
+})();
+</script>
+</body>
+</html>

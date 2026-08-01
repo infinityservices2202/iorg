@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign Up — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card auto-in">
+    <div class="brand-mini">
+      <div class="logo-mark">i</div>
+      <span><span class="brand-word">i</span>Organise</span>
+    </div>
+    <h2>Create your account</h2>
+    <p style="margin-bottom: var(--space-5);">Join iOrganise as a customer or a service organizer.</p>
+
+    <div class="form-error-banner" id="error-banner"></div>
+
+    <form id="signup-form" novalidate>
+      <div class="field">
+        <label>I am a...</label>
+        <div class="radio-group">
+          <label class="radio-card selected" id="role-customer-card">
+            <input type="radio" name="role" value="customer" checked />
+            Customer
+          </label>
+          <label class="radio-card" id="role-organizer-card">
+            <input type="radio" name="role" value="organizer" />
+            Organizer
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="name">Full name</label>
+        <input class="input" type="text" id="name" name="name" autocomplete="name" required />
+      </div>
+
+      <div class="field" id="company-field" style="display:none;">
+        <label for="company_name">Company name</label>
+        <input class="input" type="text" id="company_name" name="company_name" autocomplete="organization" />
+      </div>
+
+      <div class="field">
+        <label for="email">Email address</label>
+        <input class="input" type="email" id="email" name="email" autocomplete="email" required />
+      </div>
+
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input class="input" type="tel" id="phone" name="phone" autocomplete="tel" required />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input class="input" type="password" id="password" name="password" autocomplete="new-password" required minlength="6" />
+          <button type="button" class="password-toggle" id="toggle-password">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+        <span id="submit-label">Create Account</span>
+      </button>
+    </form>
+
+    <div class="auth-switch">
+      Already have an account? <a href="/pages/auth/login.html">Log in</a>
+    </div>
+    <div class="auth-switch">
+      <a href="/index.html">&larr; Back to home</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script>
+  iOrganise.setupPasswordToggle('toggle-password', 'password');
+
+  const customerCard = document.getElementById('role-customer-card');
+  const organizerCard = document.getElementById('role-organizer-card');
+  const companyField = document.getElementById('company-field');
+
+  function syncRoleCards() {
+    const role = document.querySelector('input[name="role"]:checked').value;
+    customerCard.classList.toggle('selected', role === 'customer');
+    organizerCard.classList.toggle('selected', role === 'organizer');
+    companyField.style.display = role === 'organizer' ? 'block' : 'none';
+  }
+  customerCard.addEventListener('click', () => { customerCard.querySelector('input').checked = true; syncRoleCards(); });
+  organizerCard.addEventListener('click', () => { organizerCard.querySelector('input').checked = true; syncRoleCards(); });
+
+  const form = document.getElementById('signup-form');
+  const submitBtn = document.getElementById('submit-btn');
+  const submitLabel = document.getElementById('submit-label');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    iOrganise.hideBanner('error-banner');
+
+    const role = document.querySelector('input[name="role"]:checked').value;
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const password = document.getElementById('password').value;
+    const company_name = document.getElementById('company_name').value.trim();
+
+    if (!name) return iOrganise.showBanner('error-banner', 'Please enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return iOrganise.showBanner('error-banner', 'Please enter a valid email address.');
+    if (!/^[0-9]{7,15}$/.test(phone)) return iOrganise.showBanner('error-banner', 'Please enter a valid phone number (digits only).');
+    if (password.length < 6) return iOrganise.showBanner('error-banner', 'Password must be at least 6 characters.');
+
+    submitBtn.disabled = true;
+    submitLabel.innerHTML = '<span class="spinner"></span>';
+
+    try {
+      const { user } = await iOrganise.api('/auth/signup', {
+        method: 'POST',
+        body: { name, email, phone, password, role, company_name: company_name || undefined },
+      });
+      window.location.href = user.role === 'customer' ? '/pages/customer/dashboard.html' : '/pages/organizer/dashboard.html';
+    } catch (err) {
+      iOrganise.showBanner('error-banner', err.message || 'Something went wrong. Please try again.');
+      submitBtn.disabled = false;
+      submitLabel.textContent = 'Create Account';
+    }
+  });
+
+  (async () => {
+    try {
+      const { user } = await iOrganise.api('/auth/me');
+      window.location.href = user.role === 'customer' ? '/pages/customer/dashboard.html' : '/pages/organizer/dashboard.html';
+    } catch (e) { /* not logged in, stay on page */ }
+  })();
+</script>
+</body>
+</html>

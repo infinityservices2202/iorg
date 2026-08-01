@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Book Service — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter" id="content-root">
+      <div class="empty-state"><span class="spinner"></span></div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'customer' });
+  if (!me) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const serviceId = params.get('service');
+  const root = document.getElementById('content-root');
+  if (!serviceId) { root.innerHTML = `<div class="empty-state"><h3>No service specified.</h3></div>`; return; }
+
+  let service;
+  try {
+    const data = await iOrganise.api(`/services/${serviceId}`);
+    service = data.service;
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state"><h3>Service not found</h3></div>`;
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="page-header"><div><h1>Book: ${iOrganise.escapeHtml(service.title)}</h1><div class="sub">${iOrganise.escapeHtml(service.provider_name)} · ${iOrganise.escapeHtml(service.location)}</div></div></div>
+    <div class="detail-layout">
+      <div class="card">
+        <div class="form-error-banner" id="error-banner"></div>
+        <form id="booking-form" novalidate>
+          <div class="field">
+            <label for="event_type">Event type</label>
+            <input class="input" type="text" id="event_type" placeholder="e.g. Wedding, Birthday, Corporate Event" required />
+          </div>
+          <div class="field">
+            <label for="event_date">Event date</label>
+            <input class="input" type="date" id="event_date" required />
+          </div>
+          <div class="field">
+            <label for="event_location">Event location</label>
+            <input class="input" type="text" id="event_location" placeholder="Venue / city" required />
+          </div>
+          <div class="field">
+            <label for="guest_count">Number of guests</label>
+            <input class="input" type="number" id="guest_count" min="1" required />
+          </div>
+          <div class="field">
+            <label for="special_requirements">Special requirements (optional)</label>
+            <textarea class="input" id="special_requirements" rows="3" placeholder="Dietary needs, theme, accessibility, etc."></textarea>
+          </div>
+          <div class="field">
+            <label for="contact_name">Your name</label>
+            <input class="input" type="text" id="contact_name" value="${iOrganise.escapeHtml(me.name)}" required />
+          </div>
+          <div class="field">
+            <label for="contact_phone">Contact phone</label>
+            <input class="input" type="tel" id="contact_phone" value="${iOrganise.escapeHtml(me.phone)}" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="submit-btn"><span id="submit-label">Confirm Booking</span></button>
+        </form>
+      </div>
+      <div class="detail-side card">
+        <h4>Booking Summary</h4>
+        <div class="summary-row"><span>Service</span><span style="color:var(--text);">${iOrganise.escapeHtml(service.title)}</span></div>
+        <div class="summary-row"><span>Category</span><span style="color:var(--text);">${iOrganise.escapeHtml(service.category)}</span></div>
+        <div class="summary-row total"><span>Estimated Total</span><span>${iOrganise.formatMoney(service.price)}</span></div>
+        <p class="text-faint" style="font-size:12.5px; margin-top: var(--space-3);">Final pricing may vary based on your event details. You'll pay after confirming this booking.</p>
+      </div>
+    </div>
+  `;
+
+  const form = document.getElementById('booking-form');
+  const submitBtn = document.getElementById('submit-btn');
+  const submitLabel = document.getElementById('submit-label');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    iOrganise.hideBanner('error-banner');
+
+    const payload = {
+      service_id: Number(serviceId),
+      event_type: document.getElementById('event_type').value.trim(),
+      event_date: document.getElementById('event_date').value,
+      event_location: document.getElementById('event_location').value.trim(),
+      guest_count: Number(document.getElementById('guest_count').value),
+      special_requirements: document.getElementById('special_requirements').value.trim(),
+      contact_name: document.getElementById('contact_name').value.trim(),
+      contact_phone: document.getElementById('contact_phone').value.trim(),
+    };
+
+    if (!payload.event_type || !payload.event_date || !payload.event_location || !payload.guest_count || !payload.contact_name || !payload.contact_phone) {
+      iOrganise.showBanner('error-banner', 'Please fill in all required fields.');
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitLabel.innerHTML = '<span class="spinner"></span>';
+
+    try {
+      const { booking } = await iOrganise.api('/bookings', { method: 'POST', body: payload });
+      window.location.href = `/pages/customer/payment.html?booking=${booking.id}`;
+    } catch (err) {
+      iOrganise.showBanner('error-banner', err.message || 'Could not create booking.');
+      submitBtn.disabled = false;
+      submitLabel.textContent = 'Confirm Booking';
+    }
+  });
+})();
+</script>
+</body>
+</html>

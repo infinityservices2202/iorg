@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Services — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header">
+        <div><h1>My Services</h1><div class="sub">Manage your posted services and their availability.</div></div>
+        <a href="/pages/organizer/add-service.html" class="btn btn-primary">+ Add Service</a>
+      </div>
+      <div class="card" style="padding:0;" id="services-card">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'organizer' });
+  if (!me) return;
+
+  async function load() {
+    const card = document.getElementById('services-card');
+    card.innerHTML = `<div class="empty-state"><span class="spinner"></span></div>`;
+    try {
+      const { services } = await iOrganise.api('/services/mine');
+      if (services.length === 0) {
+        card.innerHTML = `<div class="empty-state"><h3>No services posted yet</h3><p>Add your first service to start receiving bookings.</p><a class="btn btn-primary" href="/pages/organizer/add-service.html" style="margin-top:12px;">+ Add Service</a></div>`;
+        return;
+      }
+      card.innerHTML = services.map(s => `
+        <div class="list-row" data-id="${s.id}">
+          <img class="thumb-sm" src="${s.image_path || '/assets/placeholders/organizer-1.svg'}" alt="" />
+          <div class="main">
+            <h4>${iOrganise.escapeHtml(s.title)}</h4>
+            <div class="meta">${iOrganise.escapeHtml(s.category)} · ${iOrganise.escapeHtml(s.location)} · ${iOrganise.formatMoney(s.price)}</div>
+          </div>
+          <div class="side" style="display:flex; align-items:center; gap: var(--space-3);">
+            <div class="availability-toggle" data-toggle="${s.id}">
+              <div class="toggle-track ${s.is_available ? 'on' : ''}"></div>
+              <span style="font-size:12.5px; color: var(--text-faint);">${s.is_available ? 'Available' : 'Unavailable'}</span>
+            </div>
+            <a class="btn btn-outline btn-sm" href="/pages/organizer/add-service.html?edit=${s.id}">Edit</a>
+            <button class="btn btn-danger btn-sm" data-delete="${s.id}">Delete</button>
+          </div>
+        </div>`).join('');
+
+      card.querySelectorAll('[data-toggle]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const id = el.dataset.toggle;
+          try {
+            await iOrganise.api(`/services/${id}/availability`, { method: 'PATCH' });
+            load();
+          } catch (e) { alert(e.message || 'Could not update availability.'); }
+        });
+      });
+      card.querySelectorAll('[data-delete]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const id = el.dataset.delete;
+          if (!confirm('Delete this service? This cannot be undone.')) return;
+          try {
+            await iOrganise.api(`/services/${id}`, { method: 'DELETE' });
+            load();
+          } catch (e) { alert(e.message || 'Could not delete service.'); }
+        });
+      });
+    } catch (e) {
+      card.innerHTML = `<div class="empty-state">Could not load your services.</div>`;
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

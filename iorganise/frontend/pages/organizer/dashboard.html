@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Organizer Dashboard — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header">
+        <div><h1 id="greeting">Welcome back</h1><div class="sub">Here's how your services are performing.</div></div>
+        <a href="/pages/organizer/add-service.html" class="btn btn-primary">+ Add Service</a>
+      </div>
+
+      <div class="grid grid-4" id="stats-grid" style="margin-bottom: var(--space-7);">
+        <div class="card stat-card"><div class="stat-value" id="stat-services">–</div><div class="stat-label">Active Services</div></div>
+        <div class="card stat-card"><div class="stat-value" id="stat-requests">–</div><div class="stat-label">Pending Requests</div></div>
+        <div class="card stat-card"><div class="stat-value" id="stat-bookings">–</div><div class="stat-label">Total Bookings</div></div>
+        <div class="card stat-card"><div class="stat-value" id="stat-revenue">–</div><div class="stat-label">Revenue Collected</div></div>
+      </div>
+
+      <div class="page-header" style="margin-bottom: var(--space-4);">
+        <h2 style="font-size:18px;">Recent Booking Requests</h2>
+        <a href="/pages/organizer/requests.html" class="btn btn-ghost btn-sm">View All</a>
+      </div>
+      <div class="card" style="padding:0;" id="requests-card">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'dashboard', role: 'organizer' });
+  if (!me) return;
+  document.getElementById('greeting').textContent = `Welcome back, ${me.name.split(' ')[0]}`;
+
+  try {
+    const { services } = await iOrganise.api('/services/mine');
+    document.getElementById('stat-services').textContent = services.filter(s => s.is_available).length;
+  } catch (e) {}
+
+  try {
+    const { bookings } = await iOrganise.api('/bookings/requests');
+    document.getElementById('stat-requests').textContent = bookings.filter(b => b.status === 'pending').length;
+    document.getElementById('stat-bookings').textContent = bookings.length;
+
+    const card = document.getElementById('requests-card');
+    const recent = bookings.slice(0, 5);
+    if (recent.length === 0) {
+      card.innerHTML = `<div class="empty-state"><h3>No booking requests yet</h3><p>Requests will show up here once customers book your services.</p></div>`;
+    } else {
+      const statusBadge = (status) => {
+        const map = { pending: 'badge-muted', accepted: 'badge-success', declined: 'badge-danger', completed: 'badge-gold', cancelled: 'badge-danger' };
+        return `<span class="badge ${map[status] || 'badge-muted'}">${status}</span>`;
+      };
+      card.innerHTML = recent.map(b => `
+        <div class="list-row">
+          <div class="main">
+            <h4>${iOrganise.escapeHtml(b.service ? b.service.title : 'Service')}</h4>
+            <div class="meta">${iOrganise.escapeHtml(b.customer_name)} · ${iOrganise.escapeHtml(b.event_type)} · ${iOrganise.formatDate(b.event_date)}</div>
+          </div>
+          <div class="side">${statusBadge(b.status)}</div>
+        </div>`).join('');
+    }
+  } catch (e) {
+    document.getElementById('requests-card').innerHTML = `<div class="empty-state">Could not load requests.</div>`;
+  }
+
+  try {
+    const { payments } = await iOrganise.api('/payments/organizer/status');
+    const total = payments.filter(p => p.status === 'success').reduce((sum, p) => sum + p.amount, 0);
+    document.getElementById('stat-revenue').textContent = iOrganise.formatMoney(total);
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

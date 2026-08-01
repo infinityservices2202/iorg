@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Service Details — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter" id="content-root">
+      <div class="empty-state"><span class="spinner"></span></div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'customer' });
+  if (!me) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  const root = document.getElementById('content-root');
+  if (!id) { root.innerHTML = `<div class="empty-state"><h3>No service specified.</h3></div>`; return; }
+
+  try {
+    const { service: s } = await iOrganise.api(`/services/${id}`);
+    document.title = `${s.title} — iOrganise`;
+    root.innerHTML = `
+      <a href="/pages/customer/listing.html?category=${encodeURIComponent(s.category)}" class="text-muted" style="font-size:13px;">&larr; Back to ${iOrganise.escapeHtml(s.category)}</a>
+      <div class="detail-layout" style="margin-top: var(--space-4);">
+        <div>
+          <img class="detail-image" src="${s.image_path || '/assets/placeholders/organizer-1.svg'}" alt="${iOrganise.escapeHtml(s.title)}" />
+          <span class="badge badge-gold">${iOrganise.escapeHtml(s.category)}</span>
+          <span class="badge ${s.is_available ? 'badge-success' : 'badge-danger'}" style="margin-left:6px;">${s.is_available ? 'Available' : 'Unavailable'}</span>
+          <h1 style="margin-top: var(--space-3);">${iOrganise.escapeHtml(s.title)}</h1>
+          <p class="text-muted">by <strong style="color:var(--text);">${iOrganise.escapeHtml(s.provider_name)}</strong> · ${iOrganise.escapeHtml(s.location)}</p>
+          <p style="margin-top: var(--space-4);">${iOrganise.escapeHtml(s.description)}</p>
+          ${s.notes ? `<p><strong style="color:var(--text);">Terms &amp; notes:</strong> ${iOrganise.escapeHtml(s.notes)}</p>` : ''}
+          <div class="summary-row"><span>Available dates</span><span style="color:var(--text);">${iOrganise.escapeHtml(s.available_dates || 'On request')}</span></div>
+          <div class="summary-row"><span>Rating</span><span style="color:var(--text);">&#9733; ${s.rating.toFixed(1)} (${s.reviews_count} reviews)</span></div>
+        </div>
+        <div class="detail-side card">
+          <div class="price" style="font-size:26px; margin-bottom: var(--space-1);">${iOrganise.formatMoney(s.price)}</div>
+          <div class="text-faint" style="font-size:13px; margin-bottom: var(--space-4);">starting price</div>
+          ${s.is_available
+            ? `<a class="btn btn-primary btn-block" href="/pages/customer/booking.html?service=${s.id}">Hire / Book Now</a>`
+            : `<button class="btn btn-outline btn-block" disabled>Currently Unavailable</button>`}
+          <div style="margin-top: var(--space-4); font-size: 13px; color: var(--text-faint);">
+            Contact: ${iOrganise.escapeHtml(s.provider_phone || 'via booking')}
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state"><h3>Service not found</h3><p>${iOrganise.escapeHtml(e.message)}</p></div>`;
+  }
+})();
+</script>
+</body>
+</html>

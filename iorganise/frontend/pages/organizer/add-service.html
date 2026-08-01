@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Add Service — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header"><div><h1 id="page-title">Add Service</h1><div class="sub">List a new service for customers to discover.</div></div></div>
+      <div class="card" style="max-width:640px;">
+        <div class="form-success-banner" id="success-banner"></div>
+        <div class="form-error-banner" id="error-banner"></div>
+        <form id="service-form">
+          <div class="field">
+            <label for="title">Service title</label>
+            <input class="input" id="title" placeholder="e.g. Grand Wedding Organizing Package" required />
+          </div>
+          <div class="field">
+            <label for="category">Service category</label>
+            <select class="input" id="category" required>
+              <option value="">Select a category</option>
+              <option value="Event Organizer">Event Organizer</option>
+              <option value="Event Planner">Event Planner</option>
+              <option value="Caterers">Caterers</option>
+              <option value="Cameraman">Cameraman</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="description">Service description</label>
+            <textarea class="input" id="description" rows="4" required></textarea>
+          </div>
+          <div class="filter-row" style="margin-bottom:0;">
+            <div class="field" style="flex:1;">
+              <label for="price">Starting price (₹)</label>
+              <input class="input" type="number" id="price" min="1" required />
+            </div>
+            <div class="field" style="flex:1;">
+              <label for="location">Location / service area</label>
+              <input class="input" id="location" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="available_dates">Available dates</label>
+            <input class="input" id="available_dates" placeholder="e.g. Year-round, or Oct 2026 - Mar 2027" />
+          </div>
+          <div class="field">
+            <label for="contact_number">Contact number</label>
+            <input class="input" id="contact_number" />
+          </div>
+          <div class="field">
+            <label for="image">Portfolio image</label>
+            <input class="input" type="file" id="image" accept="image/*" />
+          </div>
+          <div class="field">
+            <label for="notes">Extra notes or terms (optional)</label>
+            <textarea class="input" id="notes" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="submit-btn"><span id="submit-label">Post Service</span></button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'services', role: 'organizer' });
+  if (!me) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const editId = params.get('edit');
+  let existing = null;
+
+  if (editId) {
+    document.getElementById('page-title').textContent = 'Edit Service';
+    document.getElementById('submit-label').textContent = 'Save Changes';
+    try {
+      const { service } = await iOrganise.api(`/services/${editId}`);
+      if (service.organizer_id !== me.id) throw new Error('Not your service.');
+      existing = service;
+      document.getElementById('title').value = service.title;
+      document.getElementById('category').value = service.category;
+      document.getElementById('description').value = service.description;
+      document.getElementById('price').value = service.price;
+      document.getElementById('location').value = service.location;
+      document.getElementById('available_dates').value = service.available_dates || '';
+      document.getElementById('contact_number').value = service.contact_number || '';
+      document.getElementById('notes').value = service.notes || '';
+    } catch (e) {
+      iOrganise.showBanner('error-banner', 'Could not load service for editing.');
+    }
+  }
+
+  document.getElementById('service-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    iOrganise.hideBanner('error-banner'); iOrganise.hideBanner('success-banner');
+
+    const title = document.getElementById('title').value.trim();
+    const category = document.getElementById('category').value;
+    const description = document.getElementById('description').value.trim();
+    const price = document.getElementById('price').value;
+    const location = document.getElementById('location').value.trim();
+
+    if (!title || !category || !description || !price || !location) {
+      iOrganise.showBanner('error-banner', 'Please fill in all required fields.');
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('title', title);
+    fd.append('category', category);
+    fd.append('description', description);
+    fd.append('price', price);
+    fd.append('location', location);
+    fd.append('available_dates', document.getElementById('available_dates').value.trim());
+    fd.append('contact_number', document.getElementById('contact_number').value.trim());
+    fd.append('notes', document.getElementById('notes').value.trim());
+    const imageFile = document.getElementById('image').files[0];
+    if (imageFile) fd.append('image', imageFile);
+
+    const submitBtn = document.getElementById('submit-btn');
+    const submitLabel = document.getElementById('submit-label');
+    submitBtn.disabled = true;
+    submitLabel.innerHTML = '<span class="spinner"></span>';
+
+    try {
+      if (editId) {
+        await iOrganise.api(`/services/${editId}`, { method: 'PUT', body: fd, isForm: true });
+      } else {
+        await iOrganise.api('/services', { method: 'POST', body: fd, isForm: true });
+      }
+      window.location.href = '/pages/organizer/my-services.html';
+    } catch (err) {
+      iOrganise.showBanner('error-banner', err.message || 'Could not save service.');
+      submitBtn.disabled = false;
+      submitLabel.textContent = editId ? 'Save Changes' : 'Post Service';
+    }
+  });
+})();
+</script>
+</body>
+</html>

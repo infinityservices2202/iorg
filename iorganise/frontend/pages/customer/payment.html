@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Payment — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter" id="content-root">
+      <div class="empty-state"><span class="spinner"></span></div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'payments', role: 'customer' });
+  if (!me) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const bookingId = params.get('booking');
+  const root = document.getElementById('content-root');
+  if (!bookingId) { root.innerHTML = `<div class="empty-state"><h3>No booking specified.</h3></div>`; return; }
+
+  let booking;
+  try {
+    const data = await iOrganise.api(`/bookings/${bookingId}`);
+    booking = data.booking;
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state"><h3>Booking not found</h3></div>`;
+    return;
+  }
+
+  if (booking.payment && booking.payment.status === 'success') {
+    renderSuccess(booking.payment);
+    return;
+  }
+
+  renderPaymentForm();
+
+  function renderPaymentForm(failure) {
+    root.innerHTML = `
+      <div class="page-header"><div><h1>Complete Payment</h1><div class="sub">Booking #${booking.id} · ${iOrganise.escapeHtml(booking.service.title)}</div></div></div>
+      <div class="detail-layout">
+        <div class="card">
+          ${failure ? `<div class="form-error-banner show">${iOrganise.escapeHtml(failure)} Please try again or choose a different method.</div>` : ''}
+          <div class="field">
+            <label>Payment method</label>
+            <div class="payment-methods">
+              <div class="payment-method-card selected" data-method="card"><div class="pm-icon">&#128179;</div><div class="pm-label">Card</div></div>
+              <div class="payment-method-card" data-method="upi"><div class="pm-icon">&#128241;</div><div class="pm-label">UPI</div></div>
+              <div class="payment-method-card" data-method="netbanking"><div class="pm-icon">&#127974;</div><div class="pm-label">Net Banking</div></div>
+              <div class="payment-method-card" data-method="wallet"><div class="pm-icon">&#128176;</div><div class="pm-label">Wallet</div></div>
+            </div>
+          </div>
+
+          <div id="method-fields"></div>
+
+          <button class="btn btn-primary btn-block" id="pay-btn"><span id="pay-label">Pay ${iOrganise.formatMoney(booking.service.price)}</span></button>
+          <p class="text-faint" style="font-size:12px; margin-top:var(--space-3);">Demo gateway: card numbers ending in 0000, or UPI IDs containing "fail", will simulate a declined payment so you can test the retry flow.</p>
+        </div>
+        <div class="detail-side card">
+          <h4>Order Summary</h4>
+          <div class="summary-row"><span>Service</span><span style="color:var(--text);">${iOrganise.escapeHtml(booking.service.title)}</span></div>
+          <div class="summary-row"><span>Event date</span><span style="color:var(--text);">${iOrganise.formatDate(booking.event_date)}</span></div>
+          <div class="summary-row"><span>Guests</span><span style="color:var(--text);">${booking.guest_count}</span></div>
+          <div class="summary-row total"><span>Total</span><span>${iOrganise.formatMoney(booking.service.price)}</span></div>
+        </div>
+      </div>
+    `;
+
+    let method = 'card';
+    function renderMethodFields() {
+      const el = document.getElementById('method-fields');
+      if (method === 'card') {
+        el.innerHTML = `
+          <div class="field"><label for="card_number">Card number</label><input class="input" id="card_number" placeholder="4111 1111 1111 1234" maxlength="19" /></div>
+          <div class="filter-row" style="margin-bottom:0;">
+            <div class="field" style="flex:1;"><label for="card_expiry">Expiry</label><input class="input" id="card_expiry" placeholder="MM/YY" /></div>
+            <div class="field" style="flex:1;"><label for="card_cvv">CVV</label><input class="input" id="card_cvv" placeholder="123" maxlength="3" /></div>
+          </div>`;
+      } else if (method === 'upi') {
+        el.innerHTML = `<div class="field"><label for="upi_id">UPI ID</label><input class="input" id="upi_id" placeholder="name@bank" /></div>`;
+      } else if (method === 'netbanking') {
+        el.innerHTML = `<div class="field"><label for="bank_name">Select bank</label>
+          <select class="input" id="bank_name"><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option></select></div>`;
+      } else {
+        el.innerHTML = `<div class="field"><label for="wallet_provider">Select wallet</label>
+          <select class="input" id="wallet_provider"><option>Paytm</option><option>PhonePe</option><option>Amazon Pay</option></select></div>`;
+      }
+    }
+    renderMethodFields();
+
+    document.querySelectorAll('.payment-method-card').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.payment-method-card').forEach(c => c.classList.remove('selected'));
+        el.classList.add('selected');
+        method = el.dataset.method;
+        renderMethodFields();
+      });
+    });
+
+    document.getElementById('pay-btn').addEventListener('click', async () => {
+      const payBtn = document.getElementById('pay-btn');
+      const payLabel = document.getElementById('pay-label');
+      payBtn.disabled = true;
+      payLabel.innerHTML = '<span class="spinner"></span> Processing…';
+
+      const details = {};
+      if (method === 'card') {
+        details.card_number = (document.getElementById('card_number') || {}).value || '';
+      } else if (method === 'upi') {
+        details.upi_id = (document.getElementById('upi_id') || {}).value || '';
+      }
+
+      try {
+        const result = await iOrganise.api('/payments', { method: 'POST', body: { booking_id: Number(bookingId), method, details } });
+        renderSuccess(result.payment);
+      } catch (err) {
+        renderPaymentForm(err.message || 'Payment failed.');
+      }
+    });
+  }
+
+  function renderSuccess(payment) {
+    root.innerHTML = `
+      <div class="card auto-in" style="max-width:480px; margin: var(--space-6) auto; text-align:center;">
+        <div class="status-icon-circle success">&#10003;</div>
+        <h2>Payment Successful</h2>
+        <p>Your booking is confirmed. A receipt has been generated below.</p>
+        <div class="card" style="text-align:left; background: var(--bg-elevated); margin: var(--space-4) 0;">
+          <div class="summary-row"><span>Reference</span><span style="color:var(--text);">${iOrganise.escapeHtml(payment.reference || '-')}</span></div>
+          <div class="summary-row"><span>Amount paid</span><span style="color:var(--text);">${iOrganise.formatMoney(payment.amount)}</span></div>
+          <div class="summary-row"><span>Method</span><span style="color:var(--text); text-transform:capitalize;">${iOrganise.escapeHtml(payment.method)}</span></div>
+          <div class="summary-row"><span>Booking</span><span style="color:var(--text);">#${bookingId}</span></div>
+        </div>
+        <a class="btn btn-primary btn-block" href="/pages/customer/history.html">View Booking History</a>
+      </div>
+    `;
+  }
+})();
+</script>
+</body>
+</html>

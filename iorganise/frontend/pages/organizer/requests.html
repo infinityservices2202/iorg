@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Booking Requests — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header"><div><h1>Booking Requests</h1><div class="sub">Review and respond to customer booking requests.</div></div></div>
+      <div class="filter-row">
+        <select class="input" id="status-filter" style="max-width:200px;">
+          <option value="">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="accepted">Accepted</option>
+          <option value="declined">Declined</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="card" style="padding:0;" id="requests-card">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'bookings', role: 'organizer' });
+  if (!me) return;
+
+  let all = [];
+  const statusBadge = (status) => {
+    const map = { pending: 'badge-muted', accepted: 'badge-success', declined: 'badge-danger', completed: 'badge-gold', cancelled: 'badge-danger' };
+    return `<span class="badge ${map[status] || 'badge-muted'}">${status}</span>`;
+  };
+  const paymentBadge = (payment) => {
+    if (!payment) return `<span class="badge badge-muted">Unpaid</span>`;
+    if (payment.status === 'success') return `<span class="badge badge-success">Paid</span>`;
+    if (payment.status === 'failed') return `<span class="badge badge-danger">Payment Failed</span>`;
+    return `<span class="badge badge-muted">Pending</span>`;
+  };
+
+  function render() {
+    const filter = document.getElementById('status-filter').value;
+    const rows = filter ? all.filter(b => b.status === filter) : all;
+    const card = document.getElementById('requests-card');
+    if (rows.length === 0) {
+      card.innerHTML = `<div class="empty-state"><h3>No booking requests</h3><p>Requests matching this filter will appear here.</p></div>`;
+      return;
+    }
+    card.innerHTML = rows.map(b => `
+      <div class="list-row" data-id="${b.id}">
+        <div class="main">
+          <h4>${iOrganise.escapeHtml(b.service ? b.service.title : 'Service')}</h4>
+          <div class="meta">${iOrganise.escapeHtml(b.customer_name)} · ${iOrganise.escapeHtml(b.contact_phone)}</div>
+          <div class="meta">${iOrganise.escapeHtml(b.event_type)} · ${iOrganise.formatDate(b.event_date)} · ${iOrganise.escapeHtml(b.event_location)} · ${b.guest_count} guests</div>
+          ${b.special_requirements ? `<div class="meta">Note: ${iOrganise.escapeHtml(b.special_requirements)}</div>` : ''}
+        </div>
+        <div class="side">
+          <div style="margin-bottom:8px;">${statusBadge(b.status)} ${paymentBadge(b.payment)}</div>
+          ${b.status === 'pending' ? `
+            <button class="btn btn-primary btn-sm" data-accept="${b.id}">Accept</button>
+            <button class="btn btn-danger btn-sm" data-decline="${b.id}">Decline</button>
+          ` : b.status === 'accepted' ? `
+            <button class="btn btn-outline btn-sm" data-complete="${b.id}">Mark Completed</button>
+          ` : ''}
+        </div>
+      </div>`).join('');
+
+    card.querySelectorAll('[data-accept]').forEach(el => el.addEventListener('click', () => updateStatus(el.dataset.accept, 'accepted')));
+    card.querySelectorAll('[data-decline]').forEach(el => el.addEventListener('click', () => updateStatus(el.dataset.decline, 'declined')));
+    card.querySelectorAll('[data-complete]').forEach(el => el.addEventListener('click', () => updateStatus(el.dataset.complete, 'completed')));
+  }
+
+  async function updateStatus(id, status) {
+    try {
+      await iOrganise.api(`/bookings/${id}/status`, { method: 'PATCH', body: { status } });
+      await load();
+    } catch (e) { alert(e.message || 'Could not update booking.'); }
+  }
+
+  async function load() {
+    try {
+      const { bookings } = await iOrganise.api('/bookings/requests');
+      all = bookings;
+      render();
+    } catch (e) {
+      document.getElementById('requests-card').innerHTML = `<div class="empty-state">Could not load booking requests.</div>`;
+    }
+  }
+
+  document.getElementById('status-filter').addEventListener('change', render);
+  load();
+})();
+</script>
+</body>
+</html>

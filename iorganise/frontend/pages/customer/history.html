@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Booking History — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/shell.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-slot"></div>
+  <main class="app-main">
+    <div id="topbar-slot"></div>
+    <div class="page-content page-enter">
+      <div class="page-header">
+        <div><h1>Bookings &amp; Payments</h1><div class="sub">Track your booking status and payment history.</div></div>
+      </div>
+      <div class="card" style="padding:0;" id="bookings-card">
+        <div class="empty-state"><span class="spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="bottomnav-slot"></div>
+<div id="drawer-slot"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/shell.js"></script>
+<script>
+(async () => {
+  const me = await iOrganise.Shell.init({ active: 'bookings', role: 'customer' });
+  if (!me) return;
+
+  const statusBadge = (status) => {
+    const map = { pending: 'badge-muted', accepted: 'badge-success', declined: 'badge-danger', completed: 'badge-gold', cancelled: 'badge-danger' };
+    return `<span class="badge ${map[status] || 'badge-muted'}">${status}</span>`;
+  };
+  const paymentBadge = (payment) => {
+    if (!payment) return `<span class="badge badge-muted">Unpaid</span>`;
+    if (payment.status === 'success') return `<span class="badge badge-success">Paid</span>`;
+    if (payment.status === 'failed') return `<span class="badge badge-danger">Payment Failed</span>`;
+    return `<span class="badge badge-muted">Pending</span>`;
+  };
+
+  try {
+    const { bookings } = await iOrganise.api('/bookings/mine');
+    const card = document.getElementById('bookings-card');
+    if (bookings.length === 0) {
+      card.innerHTML = `<div class="empty-state"><h3>No bookings yet</h3><p>Browse services and make your first booking.</p><a class="btn btn-primary" href="/pages/customer/categories.html" style="margin-top:12px;">Browse Services</a></div>`;
+      return;
+    }
+    card.innerHTML = bookings.map(b => `
+      <div class="list-row">
+        <img class="thumb-sm" src="${(b.service && b.service.image_path) || '/assets/placeholders/organizer-1.svg'}" alt="" />
+        <div class="main">
+          <h4>${iOrganise.escapeHtml(b.service ? b.service.title : 'Service removed')}</h4>
+          <div class="meta">${iOrganise.escapeHtml(b.event_type)} · ${iOrganise.formatDate(b.event_date)} · ${iOrganise.escapeHtml(b.event_location)} · ${b.guest_count} guests</div>
+          <div class="meta">by ${iOrganise.escapeHtml(b.organizer_name || '-')}</div>
+        </div>
+        <div class="side">
+          <div style="margin-bottom:6px;">${statusBadge(b.status)} ${paymentBadge(b.payment)}</div>
+          <div style="font-weight:700; color: var(--gold); margin-bottom:8px;">${b.service ? iOrganise.formatMoney(b.service.price) : ''}</div>
+          ${(!b.payment || b.payment.status !== 'success') && b.status !== 'declined' && b.status !== 'cancelled'
+            ? `<a class="btn btn-primary btn-sm" href="/pages/customer/payment.html?booking=${b.id}">Pay Now</a>`
+            : ''}
+        </div>
+      </div>`).join('');
+  } catch (e) {
+    document.getElementById('bookings-card').innerHTML = `<div class="empty-state">Could not load bookings.</div>`;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Log In — iOrganise</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/animations.css" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card auto-in">
+    <div class="brand-mini">
+      <div class="logo-mark">i</div>
+      <span><span class="brand-word">i</span>Organise</span>
+    </div>
+    <h2>Welcome back</h2>
+    <p style="margin-bottom: var(--space-5);">Log in to access your dashboard.</p>
+
+    <div class="form-error-banner" id="error-banner"></div>
+
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="identifier">Email or phone number</label>
+        <input class="input" type="text" id="identifier" name="identifier" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required />
+          <button type="button" class="password-toggle" id="toggle-password">Show</button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+        <span id="submit-label">Log In</span>
+      </button>
+    </form>
+
+    <div class="auth-switch">
+      Don't have an account? <a href="/pages/auth/signup.html">Sign up</a>
+    </div>
+    <div class="auth-switch">
+      <a href="/index.html">&larr; Back to home</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script>
+  iOrganise.setupPasswordToggle('toggle-password', 'password');
+
+  const form = document.getElementById('login-form');
+  const submitBtn = document.getElementById('submit-btn');
+  const submitLabel = document.getElementById('submit-label');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    iOrganise.hideBanner('error-banner');
+    const identifier = document.getElementById('identifier').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!identifier || !password) {
+      iOrganise.showBanner('error-banner', 'Please enter both your email/phone and password.');
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitLabel.innerHTML = '<span class="spinner"></span>';
+
+    try {
+      const { user } = await iOrganise.api('/auth/login', { method: 'POST', body: { identifier, password } });
+      window.location.href = user.role === 'customer' ? '/pages/customer/dashboard.html' : '/pages/organizer/dashboard.html';
+    } catch (err) {
+      iOrganise.showBanner('error-banner', err.message || 'Incorrect email/phone or password.');
+      submitBtn.disabled = false;
+      submitLabel.textContent = 'Log In';
+    }
+  });
+
+  // Already logged in? Skip straight to dashboard.
+  (async () => {
+    try {
+      const { user } = await iOrganise.api('/auth/me');
+      window.location.href = user.role === 'customer' ? '/pages/customer/dashboard.html' : '/pages/organizer/dashboard.html';
+    } catch (e) { /* not logged in, stay on page */ }
+  })();
+</script>
+</body>
+</html>
